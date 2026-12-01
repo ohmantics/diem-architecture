@@ -30,6 +30,11 @@ author:
     organization: Veridigo
     email: alexr@veridigo.com
 
+  -
+    fullname: Rahel A. Fainchtein
+    organization: JHU/APL
+    email: rahel.fainchtein@jhuapl.edu
+
 normative:
 
 informative:
@@ -84,7 +89,10 @@ informative:
 --- abstract
 
 This document describes an architecture for digital emblems: authenticated, typed statements about assets, made by the holder of a domain name and published in the DNS.
-It defines the roles involved, the components that connect them, and how trust is anchored, and it explains how individual use cases are accommodated by profiles.
+It defines the roles involved, the components that connect them.
+In so doing, it outlines the processes through which a digital
+emblem can be validated and how the root of trust needed for that validation is anchored.
+Finally, it establishes the use of profiles, which define how an individual use cases' requirements are accommodated.
 It leaves wire formats and protocol details to other documents.
 
 --- middle
@@ -95,8 +103,9 @@ Physical emblems and markings tell people how to treat what they mark: a red cro
 Their digital counterparts must do the same for assets that people and software encounter over a network, or identify by a name or code: a service, a device, a container, a person on duty.
 {{DIEM-REQS}} sets out the use cases and the requirements they share.
 
-A digital emblem, as this architecture describes it, is a statement about an asset made by the holder of a domain name.
-Where a use case requires it, a separate authorizing entity confirms that the issuer is entitled to make the statement.
+A digital emblem, as this architecture describes it, is a set of one or more statements about an asset made by the holder of a domain name.
+Where a use case requires it, a separate authorizing entity confirms that the issuer is entitled to make these
+statements.
 Profiles determine the semantics and contents of these statements, and a profile will generally cover one or more use cases.
 Holders publish emblems in the DNS either directly via dedicated resource records or indirectly via a record that points to an emblem service.
 Thus, validators can discover emblems with an ordinary DNS query.
@@ -198,8 +207,12 @@ All emblems, though, carry:
 * a subject and further identifiers (a seal number, a serial number) that a validator can use for the marked asset,
 * a profile,
 * a validity period,
-* references to related emblems, and
-* values that are confidential to some validators ({{confidentiality}}).
+* references to related emblems,
+
+
+\*{Rahel:REMOVED LAST BULLET: "values that are confidential to some validators ({{confidentiality}})." Not all use cases require the inclusion of confidential fields. Unless we want to require the inclusion of an
+encrypted dummy value for use cases/profiles that don't require confidentiality (to better safeguard privacy of emblems
+that do), whether an emblem carries confidential value(s) should be determined by its profile.}*\
 
 Values are typed, and where possible drawn from types and code lists shared across profiles, so that a validator without software specific to a profile can still validate an emblem and present its content in a generic form.
 
@@ -214,27 +227,45 @@ The information model therefore distinguishes data that must be validated from d
 Emblems are published in DNS zones or via emblem services.
 In general, emblems come in bundles that include all relevant data to validate them.
 Depending on the profile, the emblem or records pointing to an emblem service may be placed at underscore labels {{?RFC8552}}, which enables delegating emblem distribution to particular name servers.
-
-How a validator discovers an asset's name is outside the scope of the architecture, and we assume that validators determine asset names out-of-band.
-For example, networked services naturally have names, and other assets, such as a bag, a pallet, or a person, may carry a physical indicator of the respective name.
+\*{Rahel: Removed text:
+ "How a validator discovers an asset's name is outside the scope of the architecture, and we assume that validators determine asset names out-of-band.
+ For example, networked services naturally have names, and other assets, such as a bag, a pallet, or a person, may carry<
+ a physical indicator of the respective name."
+ I don't agree with this statement. I think it's fair to say that these mechanisms _may_ be determined out of
+band for select use cases, but that some specific naming rules must be established for the majority of DEs, which I
+expect will be split up into various facets and will need to be readily discoverable.}*\
 
 ## Authorization {#authorization}
 
 An authorization states that an issuer may issue emblems within a stated scope.
-The scope may be broad (any emblem under a given profile, for given purposes, during a given period) or narrow (emblems about one named asset), and may bind the issuer's keys.
+The scope may be broad (any emblem under a given profile, for given purposes, during a given period) or narrow (emblems
+about one named asset), and bind the issuer's keys.
 A validator checks that an authorization covers the particular emblem it is validating.
+
+\*{Rahel: (Removed may- previously may bind...) Is there a good reason to not require the authorizer to bind the issuer's keys?}*\
 
 Which authorizing entities a validator recognizes is a matter of policy, but profiles may name a default set.
 Several authorizing entities may authorize one issuer, including entities whose claims compete; the validator is given all of them and determines which it recognizes.
 
 ## Validation {#validation}
 
-Profiles specify how emblems are validated, as particular validation requirements as well as trust anchor choices depend on use case details.
+Profiles specify how emblems are validated, as particular validation requirements depend on use case details.
+\*{Rahel: (Removed: as well as trust anchor choices). The use of alternate trust anchors outside of the DNS root should
+only be done in select cases - and the decision to do so properly justified.}*\
 The architecture allows for two validation mechanisms:
 
-- *Direct validation*, via the emblem message format that supports message signing ({{authorization}}), or
+- *Direct validation*, (used in select instances only) via the emblem message format that supports message signing ({{authorization}}), or
 - *transport validation*, via the emblem's transport protocol.
-  For example, unsigned emblems may be delivered as DNSSEC-signed records {{?RFC9364}}, or emblem services may use TLS {{?RFC9846}} for transport and DANE {{?RFC7671}} for authenticating the TLS connection.
+
+\*{Rahel:
+(Removed: For example, unsigned emblems may be delivered as DNSSEC-signed records {{?RFC9364}}, or emblem services may use
+TLS {{?RFC9846}} for transport and DANE {{?RFC7671}} for authenticating the TLS connection.)
+The removed text implies that the PKIX mechanism for signing, as supported by JWTs/CWTs should be the default, with DNSSEC
+or DANE based validation as alternatives. I am deeply uncomfortable with this. I think DNSSEC and/or DANE based
+validation should be the default with the option for using PKIX-based validation only if the use case can establish why
+it is needed.}*\
+
+
 
 Emblem bundles facilitate offline and undetectable validation.
 A bundle allows validation without further network access or offline after the bundle was cached or obtained via other, currently out-of-scope transport mechanisms.
@@ -279,6 +310,11 @@ A profile may define new entries, value types, and code lists, and may publish a
 It does not change how emblems are discovered, their anchoring in DNSSEC, or how their authenticity is established.
 Where a use case needs a mechanism that the architecture lacks, the mechanism should be added to the core architecture, so that later profiles share one mechanism rather than converging on the same choices only by convention.
 
+\*{Rahel: Adding to the core architecture brings about issues regarding backwards capability.
+For example,  how to handle emblems that use a previous version of the core spec after it's been updated.
+Some key questions: Will an existing emblem that is to be renewed/reissued need to add
+support for the new mechanism? Is this even feasible with DNS's ban on flag days?}*\
+
 {{tab-uses}} shows what profiles for the use cases in {{DIEM-REQS}} would need to express or choose.
 
 | Use case | What its profile expresses or chooses |
@@ -301,7 +337,7 @@ Where a use case needs a mechanism that the architecture lacks, the mechanism sh
 
 Protocol documents are needed for:
 
-* the emblem format and its record type;
+* the emblem format and its record types;
 * authorizations;
 * bundles for offline validation; and
 * the first profiles.
@@ -341,6 +377,8 @@ This section follows {{?RFC3552}} in outline; {{trust}} describes the trust mode
 
 **Revocation**:
 : Withdrawal and signature expiry are how authorizations account for the compromise of key material, as {{DIEM-REQS}} requires; a profile chooses lifetimes short enough for its use case.
+For example, it is recommended that authorizations for bundles validated offline have shorter lifetimes as their offline
+use prevents their revocation in the event of emblem issuer misbehavior.
 
 # Privacy Considerations
 
